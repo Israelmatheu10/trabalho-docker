@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cadastro de Usuários — Trabalho Docker</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      margin: 0;
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 1.6rem; margin-bottom: .25rem; }
+    p.sub { color: #94a3b8; margin-top: 0; }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-top: 1.25rem;
+    }
+    label { display: block; font-size: .85rem; margin-bottom: .25rem; color: #cbd5e1; }
+    input {
+      width: 100%; padding: .6rem .75rem; margin-bottom: .9rem;
+      border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: #e2e8f0; font-size: 1rem;
+    }
+    button {
+      background: #2563eb; color: #fff; border: none;
+      padding: .65rem 1.2rem; border-radius: 8px; font-size: 1rem;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    table { width: 100%; border-collapse: collapse; margin-top: .5rem; }
+    th, td { text-align: left; padding: .55rem .5rem; border-bottom: 1px solid #334155; }
+    th { color: #93c5fd; font-size: .85rem; }
+    .msg { margin-top: .5rem; font-size: .9rem; min-height: 1.2rem; }
+    .ok { color: #4ade80; }
+    .err { color: #f87171; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Cadastro de Usuários</h1>
+    <p class="sub">Front-end estático servido pelo Nginx · consome a API via <code>/api</code> (proxy reverso)</p>
+
+    <div class="card">
+      <h2 style="margin-top:0;font-size:1.1rem;">Novo usuário</h2>
+      <form id="form">
+        <label for="name">Nome</label>
+        <input id="name" name="name" type="text" placeholder="Ex.: Ana Pereira" required />
+
+        <label for="email">E-mail</label>
+        <input id="email" name="email" type="email" placeholder="Ex.: ana@exemplo.com" required />
+
+        <button type="submit">Cadastrar</button>
+        <div id="msg" class="msg"></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;font-size:1.1rem;">Usuários cadastrados</h2>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Nome</th><th>E-mail</th><th>Criado em</th></tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="4" style="color:#64748b">Carregando…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    // Todas as chamadas passam por /api -> Nginx (proxy reverso) -> API backend
+    const API = '/api';
+
+    async function carregarUsuarios() {
+      const tbody = document.getElementById('tbody');
+      try {
+        const resp = await fetch(`${API}/users`);
+        const dados = await resp.json();
+        if (!Array.isArray(dados) || dados.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" style="color:#64748b">Nenhum usuário cadastrado.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = dados.map(u => `
+          <tr>
+            <td>${u.id}</td>
+            <td>${u.name}</td>
+            <td>${u.email}</td>
+            <td>${(u.created_at || '').replace('T', ' ').slice(0, 19)}</td>
+          </tr>`).join('');
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="4" class="err">Erro ao carregar usuários.</td></tr>';
+      }
+    }
+
+    document.getElementById('form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const msg = document.getElementById('msg');
+      msg.textContent = '';
+      const name = document.getElementById('name').value.trim();
+      const email = document.getElementById('email').value.trim();
+
+      try {
+        const resp = await fetch(`${API}/users`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email }),
+        });
+        const dado = await resp.json();
+        if (resp.ok) {
+          msg.className = 'msg ok';
+          msg.textContent = `Usuário "${dado.name}" cadastrado (id ${dado.id}).`;
+          ev.target.reset();
+          carregarUsuarios();
+        } else {
+          msg.className = 'msg err';
+          msg.textContent = dado.error || 'Erro ao cadastrar.';
+        }
+      } catch (e) {
+        msg.className = 'msg err';
+        msg.textContent = 'Falha de conexão com a API.';
+      }
+    });
+
+    carregarUsuarios();
+  </script>
+</body>
+</html>
